@@ -140,6 +140,18 @@ def _theme_id(record_id: str) -> str:
     return "thm_" + hashlib.sha256(record_id.encode()).hexdigest()[:16]
 
 
+def _new_theme_id(store: Store, record_id: str) -> str:
+    """An unused theme id for a record. A record whose text changed can start a new theme while
+    its old theme still has other members; reusing the id seeded by the record would overwrite
+    that theme's centroid, size and label."""
+    theme_id = _theme_id(record_id)
+    suffix = 1
+    while store.theme_exists(theme_id):
+        theme_id = _theme_id(f"{record_id}:{suffix}")
+        suffix += 1
+    return theme_id
+
+
 def _embed(
     store: Store, embedder: Embedder, config: ThemesConfig, report: ThemeReport, guard: Lock
 ) -> None:
@@ -183,7 +195,7 @@ def _assign(store: Store, model: str, config: ThemesConfig, report: ThemeReport)
             )
             store.save_theme(theme_id, model, moved, size + 1)
         else:
-            theme_id, similarity = _theme_id(record_id), 1.0
+            theme_id, similarity = _new_theme_id(store, record_id), 1.0
             store.save_theme(theme_id, model, vector, 1)
             report.new_themes += 1
         store.assign(record_id, theme_id, similarity, duplicate_of)
