@@ -87,6 +87,45 @@ def test_themes_are_stable_and_k_anonymous(store: Store) -> None:
     assert {t.id for t in store.theme_summaries(min_size=5)} == ids
 
 
+def test_a_changed_record_starts_a_new_theme_instead_of_overwriting_the_old() -> None:
+    store = Store(allow_unencrypted=True)
+    records = [
+        Record(
+            source=SourceRef(type="csv", native_id=str(i)),
+            text=text,
+            created_at=NOW,
+        )
+        for i, text in enumerate(
+            [
+                "checkout crashes when I pay with my card",
+                "checkout crashes while paying with a card",
+                "payment crashes at checkout with a card",
+            ]
+        )
+    ]
+    store.upsert(records)
+    embedder = HashingEmbedder()
+    config = ThemesConfig(k_anonymity=1, similarity=0.3)
+    update_themes(store, embedder, config)
+    (before,) = store.theme_summaries(min_size=1)
+    assert before.size == 3
+
+    changed = Record(
+        id=records[0].id,
+        source=records[0].source,
+        text="the delivery box arrived crushed and dented",
+        created_at=NOW,
+    )
+    store.upsert([changed])
+    report = update_themes(store, embedder, config)
+    assert report.new_themes == 1
+    themes = {t.id: t for t in store.theme_summaries(min_size=1)}
+    assert len(themes) == 2
+    assert themes[before.id].size == 2
+    assert store.theme_centroid(before.id)[1] == 2
+    assert sum(t.size for t in themes.values()) == 3
+
+
 def test_small_themes_are_hidden_and_not_labelled(store: Store) -> None:
     labeler = FakeChat({"label": "Login problems", "description": "Users cannot sign in."})
     update_themes(store, HashingEmbedder(), ThemesConfig(k_anonymity=5), labeler)
