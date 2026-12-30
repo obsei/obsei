@@ -59,6 +59,7 @@ def test_registers_all_builtins() -> None:
         "sql",
         "webhook",
         "youtube",
+        "youtube_transcripts",
         "zendesk",
     ]
 

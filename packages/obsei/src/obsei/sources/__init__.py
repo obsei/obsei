@@ -26,6 +26,10 @@ from obsei.sources.rss import RssConfig, RssSource
 from obsei.sources.sql import SqlConfig, SqlSource
 from obsei.sources.webhook import WebhookSource, WebhookSourceConfig
 from obsei.sources.youtube import YouTubeConfig, YouTubeSource
+from obsei.sources.youtube_transcripts import (
+    YouTubeTranscriptConfig,
+    YouTubeTranscriptSource,
+)
 
 DOCS = "https://docs.obsei.com/guides/sources/"
 FIELDS = f"{DOCS}#field-mapping"
@@ -180,6 +184,20 @@ def register(registry: Registry) -> None:
                 docs_url=DOCS,
                 help_url="https://developers.google.com/youtube/registering_an_application",
                 ask=("video_ids", "channel_id"),
+            ),
+        ),
+    )
+    registry.add_source(
+        "youtube_transcripts",
+        factory(
+            YouTubeTranscriptConfig,
+            YouTubeTranscriptSource,
+            Catalog(
+                title="YouTube video transcripts",
+                category="social",
+                docs_url=DOCS,
+                help_url="https://github.com/jdepoix/youtube-transcript-api",
+                ask=("videos",),
             ),
         ),
     )
