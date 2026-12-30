@@ -310,6 +310,9 @@ def parse_config(text: str, source: str = "obsei.yaml") -> ObseiConfig:
     # PyYAML raises a bare ValueError for out-of-range escapes such as "\U7fffffff".
     except (yaml.YAMLError, ValueError) as exc:
         raise ConfigError(f"{source}: invalid YAML: {exc}") from None
+    # Its composer recurses once per nesting level, so "[[[[..." exhausts the stack.
+    except RecursionError:
+        raise ConfigError(f"{source}: invalid YAML: nested too deeply") from None
     try:
         return ObseiConfig.model_validate(raw)
     except ValidationError as exc:
