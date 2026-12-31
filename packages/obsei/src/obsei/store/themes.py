@@ -169,6 +169,11 @@ class ThemeQueries:
         ).fetchone()
         return (str(row[0]), float(row[1])) if row and row[1] is not None else None
 
+    def theme_exists(self, theme_id: str) -> bool:
+        """Whether a theme with ``theme_id`` already exists."""
+        row = self._con.execute("SELECT 1 FROM themes WHERE id = ?", [theme_id]).fetchone()
+        return row is not None
+
     def theme_centroid(self, theme_id: str) -> tuple[list[float], int]:
         row = self._con.execute(
             "SELECT centroid, size FROM themes WHERE id = ?", [theme_id]
