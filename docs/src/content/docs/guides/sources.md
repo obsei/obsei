@@ -22,6 +22,7 @@ records; `obsei integrations` lists each one's secrets and where to get them
 | <span class="i i-ycombinator"></span> `hackernews` | Stories and comments matching a query | none | verified |
 | <span class="i i-bluesky"></span> `bluesky` | Posts matching a query, optionally by language | none or app password | beta |
 | <span class="i i-video"></span> `youtube` | Comments on videos or a whole channel | `YOUTUBE_API_KEY` | beta |
+| <span class="i i-video"></span> `youtube_transcripts` | Captions/transcripts for specified videos | `obsei[youtube]` (no API key) | beta |
 | <span class="i i-rss"></span> `rss` | RSS 2.0 and Atom: forums, status pages, review sites | none | verified |
 | <span class="i i-reddit"></span> `reddit` ([plugin](#reddit-plugin), from Git) | Subreddit posts, comments and searches via RSS | none | beta |
 | <span class="i i-clipboard-list"></span> `typeform` ([plugin](/reference/plugins/), from Git) | Completed survey responses, incremental | personal access token | beta |
@@ -92,6 +93,30 @@ Complete recipes:
 | WordPress.org plugin reviews (the `rss` source on the plugin's review feed) | [`wordpress-plugin-reviews.yaml`](https://github.com/obsei/obsei/blob/master/examples/wordpress-plugin-reviews.yaml) |
 
 More complete setups are on the [Examples](/examples/) page.
+
+## YouTube transcripts
+
+Install the optional transcript dependency with `pip install "obsei[youtube]"`. The
+`youtube_transcripts` source fetches one transcript per configured video. Supply raw video IDs
+or YouTube watch, short, Shorts, embed or live URLs; `languages` lists preferred language codes
+in priority order. Manually created transcripts are preferred by the upstream library when both
+manual and generated captions are available.
+
+```yaml
+- key: product-demos
+  type: youtube_transcripts
+  config:
+    videos:
+      - https://www.youtube.com/watch?v=dQw4w9WgXcQ
+      - https://youtu.be/aqz-KE-bpKQ
+    languages: [en, de]
+```
+
+Each video produces one record containing the joined transcript text. The record context includes
+the video ID, selected language, whether captions were auto-generated, and segment count. Since
+the transcript library does not provide the video's publication date, `created_at` is the time the
+transcript was fetched. YouTube may block requests from some server/datacenter IP addresses, and
+not every video has captions.
 
 ## Reddit plugin
 

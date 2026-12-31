@@ -1,5 +1,7 @@
 import json
+import sys
 from collections.abc import Callable
+from types import SimpleNamespace
 
 import httpx
 import jwt
@@ -103,6 +105,104 @@ def test_youtube_channel_comments(monkeypatch: pytest.MonkeyPatch) -> None:
     (comment,) = records(build("youtube", {"channel_id": "UC1"}, handler))
     assert comment.context == {"video_id": "v1", "likes": "3"}
     assert comment.source.url == "https://www.youtube.com/watch?v=v1&lc=c1"
+
+
+def test_youtube_transcript_source(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Snippet:
+        def __init__(self, text: str) -> None:
+            self.text = text
+
+    class Transcript:
+        language = "English"
+        language_code = "en"
+        is_generated = True
+
+        def __iter__(self):
+            return iter([Snippet("Hello"), Snippet("from YouTube")])
+
+    class Api:
+        def fetch(self, video_id: str, languages: list[str]) -> Transcript:
+            assert video_id == "dQw4w9WgXcQ"
+            assert languages == ["en", "de"]
+            return Transcript()
+
+    monkeypatch.setitem(
+        sys.modules, "youtube_transcript_api", SimpleNamespace(YouTubeTranscriptApi=Api)
+    )
+    (record,) = records(
+        build(
+            "youtube_transcripts",
+            {"videos": ["https://youtu.be/dQw4w9WgXcQ"], "languages": ["en", "de"]},
+            lambda _: httpx.Response(200),
+        )
+    )
+    assert record.text == "Hello\nfrom YouTube"
+    assert record.source.type == "youtube_transcripts"
+    assert record.source.instance == "dQw4w9WgXcQ"
+    assert record.source.url == "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+    assert record.lang == "en"
+    assert record.context == {
+        "video_id": "dQw4w9WgXcQ",
+        "segment_count": "2",
+        "is_generated": "true",
+        "language_code": "en",
+        "language": "English",
+    }
+
+
+def test_youtube_transcript_supports_common_url_forms() -> None:
+    from obsei.sources.youtube_transcripts import YouTubeTranscriptSource
+
+    expected = "dQw4w9WgXcQ"
+    for value in (
+        expected,
+        "https://www.youtube.com/watch?v=" + expected,
+        "https://youtu.be/" + expected,
+        "https://www.youtube.com/shorts/" + expected,
+        "https://www.youtube.com/embed/" + expected,
+        "https://www.youtube.com/live/" + expected,
+    ):
+        assert YouTubeTranscriptSource.video_id(value) == expected
+
+
+def test_youtube_transcript_rejects_invalid_video_url() -> None:
+    from obsei.sources.youtube_transcripts import YouTubeTranscriptConfig
+
+    with pytest.raises(ValueError, match="invalid YouTube video ID or URL"):
+        YouTubeTranscriptConfig(videos=["https://example.com/not-youtube"])
+
+
+def test_youtube_transcript_wraps_upstream_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    from obsei.sources.youtube_transcripts import YouTubeTranscriptError
+
+    class Api:
+        def fetch(self, *_: object, **__: object) -> object:
+            raise RuntimeError("captions are disabled")
+
+    monkeypatch.setitem(
+        sys.modules, "youtube_transcript_api", SimpleNamespace(YouTubeTranscriptApi=Api)
+    )
+    source = build(
+        "youtube_transcripts", {"videos": ["dQw4w9WgXcQ"]}, lambda _: httpx.Response(200)
+    )
+    with pytest.raises(YouTubeTranscriptError, match="captions are disabled"):
+        list(source.fetch(None))
+
+
+def test_youtube_transcript_cursor_skips_already_fetched_video(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Api:
+        def fetch(self, *_: object, **__: object) -> object:
+            raise AssertionError("fetched video should be skipped")
+
+    monkeypatch.setitem(
+        sys.modules, "youtube_transcript_api", SimpleNamespace(YouTubeTranscriptApi=Api)
+    )
+    source = build(
+        "youtube_transcripts", {"videos": ["dQw4w9WgXcQ"]}, lambda _: httpx.Response(200)
+    )
+    assert list(source.fetch({"dQw4w9WgXcQ": "fetched"})) == []
 
 
 def test_youtube_needs_a_target() -> None:

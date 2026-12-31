@@ -63,6 +63,7 @@ dependencies = [
 
 [project.optional-dependencies]
 google = ["google-auth[requests]>=2.61.0,<3"]
+youtube = ["youtube-transcript-api>=1.2,<2"]
 # Kept so "obsei[mcp]" still resolves; MCP is part of core.
 mcp = []
 apple = ["pyjwt[crypto]>=2.15.1,<3"]
